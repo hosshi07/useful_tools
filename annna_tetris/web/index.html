@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<meta name="apple-mobile-web-app-title" content="Annna Tetris">
+	<meta name="theme-color" content="#130B26">
+	<title>Annna Tetris</title>
+	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<link rel="manifest" href="index.manifest.json">
+
+	<style>
+		html, body, #canvas {
+			margin: 0;
+			touch-action: none;
+			overscroll-behavior: none;
+			user-select: none;
+			-webkit-user-select: none;
+			-webkit-touch-callout: none;
+			background-color: #130B26;
+		}
+		html, body { position: fixed; inset: 0; overflow: hidden; }
+		#canvas { display: block; outline: none; }
+		#safe-area {
+			position: absolute;
+			visibility: hidden;
+			pointer-events: none;
+			padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+				env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+		}
+		#status {
+			position: fixed;
+			inset: 0;
+			display: grid;
+			place-content: center;
+			gap: 1rem;
+			padding: 1rem;
+			color: #f2ddaa;
+			background: #130B26;
+			text-align: center;
+			font: 1rem system-ui, sans-serif;
+		}
+		#status[hidden], progress[hidden] { display: none; }
+		progress { width: min(65vw, 20rem); accent-color: #f2ddaa; }
+	</style>
+</head>
+<body>
+	<canvas id="canvas" tabindex="0"></canvas>
+	<div id="safe-area" aria-hidden="true"></div>
+	<div id="status" role="status">
+		<span id="notice">Annna Tetris をよみこみちゅう</span>
+		<progress id="progress"></progress>
+		<noscript>JavaScript をオンにしてください。</noscript>
+	</div>
+	<script src="index.js"></script>
+	<script>
+		const canvas = document.getElementById("canvas");
+		const probe = document.getElementById("safe-area");
+		window.annnaSafeArea = () => {
+			const css = getComputedStyle(probe);
+			const canvasRect = canvas.getBoundingClientRect();
+			const edges = [css.paddingLeft, css.paddingTop, css.paddingRight, css.paddingBottom];
+			return JSON.stringify([...edges.map(value => parseFloat(value) || 0),
+				canvasRect.width, canvasRect.height]);
+		};
+
+		// Keep Safari from converting long presses or multitouch into browser gestures.
+		for (const event of ["contextmenu", "gesturestart", "gesturechange", "dblclick"]) {
+			canvas.addEventListener(event, e => e.preventDefault(), { passive: false });
+		}
+
+		const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":54647360,"index.wasm":37900721},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+		const status = document.getElementById("status");
+		const progress = document.getElementById("progress");
+		const notice = document.getElementById("notice");
+
+		async function prepareOffline(engine) {
+			if (!config.serviceWorker || !navigator.serviceWorker || navigator.serviceWorker.controller) {
+				return;
+			}
+			await engine.installServiceWorker();
+			const registration = await navigator.serviceWorker.ready;
+			if (!navigator.serviceWorker.controller) {
+				// The Godot worker accepts "claim" so it can cache the first WASM/PCK
+				// downloads instead of relying on a second online visit.
+				const claimed = new Promise(resolve => {
+					navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+				});
+				registration.active.postMessage("claim");
+				await claimed;
+			}
+		}
+
+		async function boot() {
+			const missing = Engine.getMissingFeatures({ threads: false });
+			if (missing.length) {
+				throw new Error("このブラウザーでは起動できません。 " + missing.join(", "));
+			}
+			const engine = new Engine(config);
+			if (config.serviceWorker && location.pathname.endsWith("/")) {
+				// The cache and installed app both use the explicit HTML filename.
+				history.replaceState(null, "", config.executable + ".html" + location.hash);
+			}
+			let timeout;
+			await Promise.race([
+				prepareOffline(engine).catch(error => console.warn("Offline cache setup:", error)),
+				new Promise(resolve => { timeout = setTimeout(resolve, 6000); }),
+			]);
+			clearTimeout(timeout);
+			await engine.startGame({
+				canvas,
+				onProgress(current, total) {
+					if (total > 0) {
+						progress.max = total;
+						progress.value = current;
+					}
+				},
+			});
+			status.hidden = true;
+		}
+
+		boot().catch(error => {
+			progress.hidden = true;
+			notice.textContent = error.message || String(error);
+			console.error(error);
+		});
+	</script>
+</body>
+</html>
+
