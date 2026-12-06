@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1796547828|28192968';
+const CACHE_VERSION = '1796548556|297671079';
 /** @type {string} */
 const CACHE_PREFIX = 'Annna Tetris Mob-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
